@@ -24,7 +24,7 @@
 
     <article v-if="prediction" class="result">
       <p class="review">
-        <template v-for="(part, i) in segments" :key="i"><mark v-if="part.tone" :class="part.tone" :title="part.weight.toFixed(3)">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
+        <template v-for="(part, i) in segments" :key="i"><mark v-if="part.tone" :class="part.tone" :style="strength(part.share)" :title="part.weight.toFixed(3)">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
       </p>
       <p class="verdict">
         <strong>{{ capitalize(prediction.label) }}</strong>, {{ percent(prediction.confidence) }} confidence according to {{ prediction.model_name }}.
@@ -71,7 +71,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { predict, explain } from '../api.js'
-import { highlight } from '../highlight.js'
+import { highlight, significantWords } from '../highlight.js'
 
 const EXAMPLES = {
   pos: 'An absolute masterpiece. The performances are breathtaking and the story kept me riveted from start to finish. One of the best films I have seen in years.',
@@ -105,7 +105,7 @@ const modelGroups = computed(() => {
 })
 
 const sortedExplanation = computed(() =>
-  [...(explanation.value ?? [])].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+  significantWords(explanation.value ?? []).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
 )
 const segments = computed(() => highlight(submitted.value, explanation.value ?? []))
 
@@ -119,6 +119,8 @@ const compareLabel = computed(() => {
 const shortName = m => m.split('_').slice(1).join('_') || m
 const capitalize = s => s.charAt(0).toUpperCase() + s.slice(1)
 const percent = v => `${(v * 100).toFixed(1)}%`
+// Stronger words get a more opaque marker.
+const strength = share => ({ '--strength': `${Math.round(30 + 70 * share)}%` })
 
 // A comparison only makes sense for one text.
 watch(text, () => { comparison.value = []; compareError.value = null })

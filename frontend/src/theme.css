@@ -48,8 +48,8 @@ tr.clickable { cursor: pointer; }
 tr.clickable:hover td, tr.selected td { background: #f1ecdf; }
 
 mark { color: inherit; padding: 0 2px; }
-mark.pos { background: linear-gradient(transparent 50%, var(--pos) 50%); }
-mark.neg { background: linear-gradient(transparent 50%, var(--neg) 50%); }
+mark.pos { background: linear-gradient(transparent 50%, color-mix(in srgb, var(--pos) var(--strength, 100%), transparent) 50%); }
+mark.neg { background: linear-gradient(transparent 50%, color-mix(in srgb, var(--neg) var(--strength, 100%), transparent) 50%); }
 
 details.about { margin-top: 56px; border-top: 1px solid var(--rule); padding-top: 12px; font-size: 15px; color: var(--soft); }
 details.about summary { cursor: pointer; }
