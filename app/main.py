@@ -15,7 +15,20 @@ from slowapi.util import get_remote_address
 
 load_dotenv()
 
-limiter = Limiter(key_func=get_remote_address)
+
+
+def client_ip(request: Request) -> str:
+    """Address of the visitor behind Traefik and nginx.
+
+    Each proxy appends the address it received the request from to X-Forwarded-For,
+    so the second entry from the right is the one Traefik saw. Reading from the
+    right means a header forged by the visitor is ignored.
+    """
+    hops = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
+    return hops[-2] if len(hops) >= 2 else get_remote_address(request)
+
+
+limiter = Limiter(key_func=client_ip)
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),

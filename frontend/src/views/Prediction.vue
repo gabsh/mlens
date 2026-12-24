@@ -22,12 +22,16 @@
 
     <p v-if="predictError" class="error">{{ predictError }}</p>
 
-    <article v-if="prediction" class="result">
+    <div v-if="prediction || comparison.length" ref="resultsEl" :class="['results', prediction && comparison.length && 'split']">
+    <article v-if="prediction">
+      <p class="decision">
+        <strong :class="['verdict-word', prediction.label]">{{ capitalize(prediction.label) }}</strong>
+        {{ percent(prediction.confidence) }} confidence, {{ prediction.model_name }}
+      </p>
       <p class="review">
         <template v-for="(part, i) in segments" :key="i"><mark v-if="part.tone" :class="part.tone" :style="strength(part.share)" :title="part.weight.toFixed(3)">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
       </p>
-      <p class="verdict">
-        <strong>{{ capitalize(prediction.label) }}</strong>, {{ percent(prediction.confidence) }} confidence according to {{ prediction.model_name }}.
+      <p class="legend small">
         <span v-if="explaining" class="muted">Highlighting the words…</span>
         <span v-else-if="explanation" class="muted"><mark class="pos">Green</mark> pushes towards positive, <mark class="neg">red</mark> towards negative.</span>
       </p>
@@ -49,7 +53,7 @@
       </template>
     </article>
 
-    <template v-if="comparison.length">
+    <aside v-if="comparison.length">
       <h3>Every model on the same review</h3>
       <div class="table-wrap">
         <table>
@@ -57,19 +61,20 @@
           <tbody>
             <tr v-for="r in comparison" :key="r.model_name">
               <td>{{ r.model_name }}</td>
-              <td><mark :class="r.label === 'positive' ? 'pos' : 'neg'">{{ r.label }}</mark></td>
+              <td><strong :class="r.label">{{ r.label }}</strong></td>
               <td>{{ percent(r.confidence) }}</td>
             </tr>
           </tbody>
         </table>
       </div>
-    </template>
+    </aside>
+    </div>
     <p v-if="compareError" class="error">{{ compareError }}</p>
   </section>
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { predict, explain } from '../api.js'
 import { highlight, significantWords } from '../highlight.js'
 
@@ -93,6 +98,9 @@ const explaining = ref(false)
 const comparing = ref(false)
 const comparison = ref([])
 const compareError = ref(null)
+
+const resultsEl = ref(null)
+const showResults = () => nextTick(() => resultsEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 
 const busy = computed(() => loading.value || explaining.value || comparing.value)
 const hasText = computed(() => text.value.trim().length > 0)
@@ -138,7 +146,7 @@ async function analyze() {
 
   await Promise.all([
     predict(submitted.value, selected.value)
-      .then(r => { prediction.value = r })
+      .then(r => { prediction.value = r; showResults() })
       .catch(e => { predictError.value = e.message })
       .finally(() => { loading.value = false }),
     explain(submitted.value, selected.value)
@@ -159,6 +167,7 @@ async function compare() {
     for (const model of remaining.value) {
       const result = await predict(review, model)
       comparison.value.push(result)
+      if (comparison.value.length === 1) showResults()
     }
   } catch (e) {
     compareError.value = e.message
@@ -173,9 +182,20 @@ async function compare() {
 .group { margin-bottom: 8px; }
 .group-name { width: 60px; font-style: italic; color: var(--soft); }
 .actions { margin-top: 18px; }
-.result { margin-top: 32px; border-top: 1px solid var(--rule); padding-top: 24px; }
-.review { font-size: 24px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: break-word; }
-.verdict { margin-top: 16px; }
+.results { margin-top: 32px; border-top: 1px solid var(--rule); padding-top: 24px; scroll-margin-top: 12px; }
+.results.split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 36px; align-items: start; }
+.results.split aside { border-left: 1px solid var(--rule); padding-left: 24px; }
+.results.split aside h3 { margin-top: 4px; }
+.decision { margin-bottom: 12px; }
+.verdict-word { font-size: 1.3em; margin-right: 8px; }
+.positive { color: var(--pos-text); }
+.negative { color: var(--neg-text); }
+.review { font-size: 22px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: break-word; }
+.legend { margin-top: 12px; }
 table { max-width: 560px; }
+@media (max-width: 860px) {
+  .results.split { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .results.split aside { border-left: none; padding-left: 0; }
+}
 @media (max-width: 640px) { .review { font-size: 20px; } }
 </style>

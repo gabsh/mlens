@@ -10,7 +10,8 @@
     <p v-if="error" class="error">{{ error }}</p>
 
     <template v-if="sortedRuns.length">
-      <div class="table-wrap ranking">
+      <div class="overview">
+      <div class="table-wrap">
         <table>
           <thead><tr><th>model</th><th>{{ metric }}</th></tr></thead>
           <tbody>
@@ -22,17 +23,7 @@
         </table>
       </div>
 
-      <template v-if="selectedRun">
-        <h3>{{ selectedRun.name }} in detail</h3>
-        <p>
-          <span v-for="m in ALL_METRICS" :key="m.key" class="metric">{{ m.label }} <strong>{{ selectedRun[m.key]?.toFixed(m.digits) ?? '—' }}</strong></span>
-        </p>
-        <div v-if="rocByName.has(selectedRun.name)" class="roc">
-          <Line :data="selectedRocData" :options="rocChartOptions" />
-        </div>
-      </template>
-      <p v-else class="muted small">Select a row to see its details and ROC curve.</p>
-
+      <div>
       <h3>Embedding × classifier ({{ metric }})</h3>
       <div class="table-wrap">
         <table class="heatmap">
@@ -45,6 +36,19 @@
           </tbody>
         </table>
       </div>
+      </div>
+      </div>
+
+      <template v-if="selectedRun">
+        <h3>{{ selectedRun.name }} in detail</h3>
+        <p>
+          <span v-for="m in ALL_METRICS" :key="m.key" class="metric">{{ m.label }} <strong>{{ selectedRun[m.key]?.toFixed(m.digits) ?? '—' }}</strong></span>
+        </p>
+        <div v-if="rocByName.has(selectedRun.name)" class="roc">
+          <Line :data="selectedRocData" :options="rocChartOptions" />
+        </div>
+      </template>
+      <p v-else class="muted small">Select a row to see its details and ROC curve.</p>
 
       <h3>All models</h3>
       <div class="table-wrap">
@@ -208,7 +212,9 @@ const chartOptions = {
 </script>
 
 <style scoped>
-.ranking { margin-top: 18px; max-width: 480px; }
+.overview { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 36px; align-items: start; margin-top: 18px; }
+.overview h3 { margin-top: 0; }
+@media (max-width: 860px) { .overview { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 .metric { display: inline-block; margin-right: 24px; }
 .roc { max-width: 420px; margin-top: 16px; }
 .heatmap td { border: 2px solid var(--paper); }
