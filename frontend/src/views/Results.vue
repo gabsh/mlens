@@ -1,99 +1,59 @@
 <template>
-  <div class="panel">
-
-    <div class="prompt">mlens@imdb:~$ <span class="cmd">ranking --metric</span></div>
-    <div class="toolbar">
-      <button
-        v-for="m in METRICS" :key="m"
-        :class="['model-btn', metric === m && 'active']"
-        @click="metric = m"
-      >{{ m }}</button>
-      <button class="action-btn" @click="loadRuns()" :disabled="loading" style="margin-left:auto">
-        <span v-if="loading" class="spinner">{{ spinnerChar }}</span>
-        <span v-else>[ refresh ]</span>
-      </button>
+  <section>
+    <h2>How the models compare</h2>
+    <div class="row">
+      <span class="muted small">Rank by</span>
+      <button v-for="m in METRICS" :key="m" :class="['btn', metric === m && 'active']" @click="metric = m">{{ m }}</button>
+      <button class="btn" :disabled="loading" @click="loadRuns()">{{ loading ? 'Loading…' : 'Refresh' }}</button>
     </div>
 
-    <div v-if="error" class="error">{{ error }}</div>
+    <p v-if="error" class="error">{{ error }}</p>
 
     <template v-if="sortedRuns.length">
-      <div class="rank-header">
-        <span class="col-rank">#</span>
-        <span class="col-name">model</span>
-        <span class="col-val">{{ metric }}</span>
-      </div>
-      <div
-        v-for="(run, i) in sortedRuns" :key="run.name"
-        :class="['rank-row', selectedRun?.name === run.name && 'rank-row--selected', i === 0 && 'rank-row--best']"
-        @click="selectedRun = run"
-      >
-        <span class="col-rank">{{ i + 1 }}</span>
-        <span class="col-name">{{ run.name }}</span>
-        <span class="col-val" :class="i === 0 && 'best'">{{ run[metric]?.toFixed(4) ?? '—' }}</span>
-        <span class="col-arrow">›</span>
-      </div>
-    </template>
-
-    <div v-else-if="!loading" class="empty">// no runs found</div>
-
-  </div>
-
-  <div class="panel">
-
-    <template v-if="runs.length">
-      <div class="prompt">mlens@imdb:~$ <span class="cmd">heatmap --metric {{ metric }}</span></div>
-      <div class="heatmap-wrap">
-        <div class="heatmap" :style="{ gridTemplateColumns: `90px repeat(${classifiers.length}, 1fr)` }">
-          <div class="hcell corner" />
-          <div v-for="clf in classifiers" :key="clf" class="hcell header">{{ clf }}</div>
-          <template v-for="emb in embeddings" :key="emb">
-            <div class="hcell row-label">{{ emb }}</div>
-            <div
-              v-for="clf in classifiers" :key="clf"
-              class="hcell data"
-              :style="cellStyle(emb, clf)"
-              :title="`${emb}_${clf}: ${getValue(emb, clf)}`"
-            >{{ getValue(emb, clf) }}</div>
-          </template>
-        </div>
+      <div class="table-wrap ranking">
+        <table>
+          <thead><tr><th>model</th><th>{{ metric }}</th></tr></thead>
+          <tbody>
+            <tr v-for="(run, i) in sortedRuns" :key="run.name" :class="['clickable', selectedRun?.name === run.name && 'selected']" tabindex="0" @click="selectedRun = run" @keydown.enter="selectedRun = run">
+              <td>{{ i + 1 }}. {{ run.name }}</td>
+              <td>{{ run[metric]?.toFixed(4) ?? '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       <template v-if="selectedRun">
-        <div class="prompt" style="margin-top: 20px">
-          mlens@imdb:~$ <span class="cmd">detail -- {{ selectedRun.name }}</span>
+        <h3>{{ selectedRun.name }} in detail</h3>
+        <p>
+          <span v-for="m in ALL_METRICS" :key="m.key" class="metric">{{ m.label }} <strong>{{ selectedRun[m.key]?.toFixed(m.digits) ?? '—' }}</strong></span>
+        </p>
+        <div v-if="rocByName.has(selectedRun.name)" class="roc">
+          <Line :data="selectedRocData" :options="rocChartOptions" />
         </div>
-        <div class="detail-grid">
-          <div class="detail-row" v-for="m in ALL_METRICS" :key="m.key">
-            <span class="detail-key">{{ m.label }}</span>
-            <div class="detail-track">
-              <div class="detail-bar" :style="{ width: ((selectedRun[m.key] ?? 0) * (m.scale ?? 1) * 100) + '%' }" />
-            </div>
-            <span class="detail-val">{{ selectedRun[m.key]?.toFixed(m.digits ?? 4) ?? '—' }}</span>
-          </div>
-        </div>
-
-        <template v-if="rocByName.has(selectedRun.name)">
-          <div class="prompt" style="margin-top: 20px">
-            mlens@imdb:~$ <span class="cmd">roc-curve -- {{ selectedRun.name }}</span>
-          </div>
-          <div class="roc-wrap">
-            <Line :data="selectedRocData" :options="rocChartOptions" />
-          </div>
-        </template>
       </template>
+      <p v-else class="muted small">Select a row to see its details and ROC curve.</p>
 
-      <div v-else class="awaiting">// click a row to see details</div>
+      <h3>Embedding × classifier ({{ metric }})</h3>
+      <div class="table-wrap">
+        <table class="heatmap">
+          <thead><tr><th></th><th v-for="clf in classifiers" :key="clf">{{ clf }}</th></tr></thead>
+          <tbody>
+            <tr v-for="emb in embeddings" :key="emb">
+              <td>{{ emb }}</td>
+              <td v-for="clf in classifiers" :key="clf" :style="cellStyle(emb, clf)">{{ getValue(emb, clf) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-      <div class="prompt" style="margin-top: 20px">mlens@imdb:~$ <span class="cmd">compare --all</span></div>
-      <div class="chart-wrap">
-        <Bar :data="chartData" :options="chartOptions" />
+      <h3>All models</h3>
+      <div class="table-wrap">
+        <div class="chart"><Bar :data="chartData" :options="chartOptions" /></div>
       </div>
     </template>
 
-    <div v-else-if="!loading" class="awaiting">mlens@imdb:~$ <span>awaiting data...</span></div>
-
-  </div>
-
+    <p v-else-if="!loading" class="muted">No runs found.</p>
+  </section>
 </template>
 
 <script setup>
@@ -104,11 +64,13 @@ import {
   BarElement, LineElement, PointElement,
   Title, Tooltip, Legend,
 } from 'chart.js'
-import { useSpinner } from '../composables/useSpinner.js'
 import { useRuns } from '../composables/useRuns.js'
 import { getRoc } from '../api.js'
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, Title, Tooltip, Legend)
+ChartJS.defaults.font.family = "'Source Serif 4', Georgia, serif"
+ChartJS.defaults.color = '#5f594e'
+ChartJS.defaults.borderColor = '#ddd6c6'
 
 const METRICS = ['accuracy', 'f1', 'roc_auc', 'precision', 'recall', 'mcc']
 const ALL_METRICS = [
@@ -125,7 +87,6 @@ const metric = ref('accuracy')
 const selectedRun = ref(null)
 
 const { runs, loading, error, loadRuns } = useRuns()
-const { spinnerChar } = useSpinner()
 
 const runMap = computed(() => new Map(runs.value.map(r => [r.name, r])))
 const embeddings = computed(() => [...new Set(runs.value.map(r => r.name.split('_')[0]))].sort())
@@ -139,19 +100,17 @@ function getValue(emb, clf) {
   return run?.[metric.value] != null ? run[metric.value].toFixed(4) : '—'
 }
 
+// One hue, light to dark, so it stays readable for colour-blind visitors.
 function cellStyle(emb, clf) {
   const run = runMap.value.get(`${emb}_${clf}`)
-  if (!run || run[metric.value] == null) return { background: '#222', color: '#333' }
+  if (!run || run[metric.value] == null) return {}
   const t = (run[metric.value] - minVal.value) / (maxVal.value - minVal.value || 1)
-  const r2 = Math.round(17 + t * (245 - 17))
-  const g2 = Math.round(17 + t * (158 - 17))
-  const b2 = Math.round(17 + t * (11  - 17))
-  return { background: `rgb(${r2},${g2},${b2})`, color: t > 0.45 ? '#111' : '#666' }
+  return { background: `hsl(210 55% ${94 - t * 56}%)`, color: t > 0.6 ? '#fff' : 'var(--ink)' }
 }
 
 // Bar chart: compare all models on accuracy, f1, roc_auc
 const CHART_METRICS = ['accuracy', 'f1', 'roc_auc', 'mcc']
-const CHART_COLORS  = ['#e05555', '#f87171', '#fca5a5', '#fecaca']
+const CHART_COLORS  = ['#0072b2', '#e69f00', '#009e73', '#cc79a7']
 
 const chartData = computed(() => ({
   labels: sortedRuns.value.map(r => r.name),
@@ -185,7 +144,7 @@ const selectedRocData = computed(() => {
       {
         label: 'random',
         data: [{ x: 0, y: 0 }, { x: 1, y: 1 }],
-        borderColor: '#bbb',
+        borderColor: '#8a8375',
         borderWidth: 1,
         borderDash: [4, 4],
         pointRadius: 0,
@@ -194,7 +153,7 @@ const selectedRocData = computed(() => {
       {
         label: `${curve.name}  AUC=${curve.auc}`,
         data: curve.fpr.map((x, j) => ({ x, y: curve.tpr[j] })),
-        borderColor: '#f87171',
+        borderColor: '#a3341f',
         borderWidth: 2,
         pointRadius: 0,
         tension: 0,
@@ -209,7 +168,7 @@ const rocChartOptions = {
   aspectRatio: 1,
   parsing: false,
   plugins: {
-    legend: { labels: { color: '#333', font: { family: 'Courier New', size: 10 }, boxWidth: 12 } },
+    legend: { labels: { boxWidth: 12 } },
     tooltip: {
       callbacks: {
         label: ctx => `${ctx.dataset.label}  FPR=${ctx.parsed.x.toFixed(3)} TPR=${ctx.parsed.y.toFixed(3)}`,
@@ -220,16 +179,12 @@ const rocChartOptions = {
     x: {
       type: 'linear',
       min: 0, max: 1,
-      title: { display: true, text: 'False Positive Rate', color: '#333', font: { family: 'Courier New', size: 10 } },
-      ticks: { color: '#555', font: { family: 'Courier New', size: 9 } },
-      grid: { color: '#e5e5e5' },
+      title: { display: true, text: 'False Positive Rate',  },
     },
     y: {
       type: 'linear',
       min: 0, max: 1,
-      title: { display: true, text: 'True Positive Rate', color: '#333', font: { family: 'Courier New', size: 10 } },
-      ticks: { color: '#555', font: { family: 'Courier New', size: 9 } },
-      grid: { color: '#e5e5e5' },
+      title: { display: true, text: 'True Positive Rate',  },
     },
   },
 }
@@ -238,71 +193,24 @@ const chartOptions = {
   responsive: true,
   maintainAspectRatio: false,
   plugins: {
-    legend: { labels: { color: '#aaa', font: { family: 'Courier New', size: 11 } } },
+    legend: {},
     tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(4)}` } },
   },
   scales: {
     x: {
-      ticks: { color: '#555', font: { family: 'Courier New', size: 10 }, maxRotation: 45 },
-      grid: { color: '#222' },
+      ticks: { maxRotation: 45 },
     },
     y: {
       min: 0, max: 1,
-      ticks: { color: '#555', font: { family: 'Courier New', size: 10 } },
-      grid: { color: '#222' },
     },
   },
 }
 </script>
 
 <style scoped>
-.toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-
-.rank-header {
-  display: flex; gap: 8px;
-  font-size: 11px; color: #444; letter-spacing: 1px;
-  border-bottom: 1px solid var(--border); padding-bottom: 4px;
-}
-.rank-row {
-  display: flex; gap: 8px;
-  font-size: 13px; padding: 5px 4px;
-  border-bottom: 1px solid #242424;
-  cursor: pointer; transition: background 0.1s;
-}
-.rank-row:hover { background: #242424; }
-.rank-row--selected { background: #252525; border-left: 2px solid var(--accent); padding-left: 2px; }
-.col-arrow { width: 12px; text-align: right; color: #333; transition: color 0.1s; }
-.rank-row:hover .col-arrow { color: #666; }
-.rank-row--selected .col-arrow { color: var(--accent); }
-.col-rank { width: 20px; color: #444; }
-.col-name { flex: 1; }
-.col-val { width: 70px; text-align: right; color: var(--primary-dim); }
-.best { color: var(--accent) !important; }
-
-.heatmap-wrap { overflow-x: auto; }
-.heatmap { display: grid; gap: 2px; }
-.hcell { padding: 5px 8px; font-size: 12px; text-align: center; }
-.corner { background: transparent; }
-.header { color: #444; background: #222; font-size: 11px; }
-.row-label { color: var(--primary); background: #222; text-align: left; }
-.data { font-weight: 500; }
-
-.detail-grid { display: flex; flex-direction: column; gap: 10px; }
-.detail-row { display: flex; align-items: center; gap: 10px; font-size: 12px; }
-.detail-key { width: 80px; color: #555; }
-.detail-track { flex: 1; height: 2px; background: var(--border); }
-.detail-bar { height: 100%; background: var(--accent); transition: width 0.4s; }
-.detail-val { width: 55px; text-align: right; color: var(--primary-dim); }
-
-.chart-wrap { height: 200px; }
-
-.roc-wrap {
-  width: 100%;
-  max-width: 420px;
-  aspect-ratio: 1 / 1;
-  margin-top: 12px;
-  background: #fff;
-  border-radius: 6px;
-  padding: 12px;
-}
+.ranking { margin-top: 18px; max-width: 480px; }
+.metric { display: inline-block; margin-right: 24px; }
+.roc { max-width: 420px; margin-top: 16px; }
+.heatmap td { border: 2px solid var(--paper); }
+.chart { height: 280px; min-width: 620px; }
 </style>

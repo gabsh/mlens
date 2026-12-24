@@ -4,7 +4,11 @@ async function request(path, options = {}) {
     ...options,
   })
   if (!res.ok) {
-    if (res.status === 429) throw new Error('__RATE_LIMIT__')
+    if (res.status === 429) {
+      const error = new Error('Too many requests. Wait a minute and try again.')
+      error.status = 429
+      throw error
+    }
     const err = await res.json().catch(() => ({ detail: res.statusText }))
     throw new Error(err.detail || `HTTP ${res.status}`)
   }
