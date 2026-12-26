@@ -72,9 +72,9 @@ import { useRuns } from '../composables/useRuns.js'
 import { getRoc } from '../api.js'
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, Title, Tooltip, Legend)
-ChartJS.defaults.font.family = "'Source Serif 4', Georgia, serif"
-ChartJS.defaults.color = '#5f594e'
-ChartJS.defaults.borderColor = '#ddd6c6'
+ChartJS.defaults.font.family = "'Courier Prime', 'Courier New', monospace"
+ChartJS.defaults.color = '#b3a195'
+ChartJS.defaults.borderColor = '#463830'
 
 const METRICS = ['accuracy', 'f1', 'roc_auc', 'precision', 'recall', 'mcc']
 const ALL_METRICS = [
@@ -109,7 +109,7 @@ function cellStyle(emb, clf) {
   const run = runMap.value.get(`${emb}_${clf}`)
   if (!run || run[metric.value] == null) return {}
   const t = (run[metric.value] - minVal.value) / (maxVal.value - minVal.value || 1)
-  return { background: `hsl(210 55% ${94 - t * 56}%)`, color: t > 0.6 ? '#fff' : 'var(--ink)' }
+  return { background: `hsl(130 36% ${14 + t * 54}%)`, color: t > 0.6 ? 'var(--card-ink)' : 'var(--ink)' }
 }
 
 // Bar chart: compare all models on accuracy, f1, roc_auc
@@ -148,7 +148,7 @@ const selectedRocData = computed(() => {
       {
         label: 'random',
         data: [{ x: 0, y: 0 }, { x: 1, y: 1 }],
-        borderColor: '#8a8375',
+        borderColor: '#7d6c60',
         borderWidth: 1,
         borderDash: [4, 4],
         pointRadius: 0,
@@ -157,7 +157,7 @@ const selectedRocData = computed(() => {
       {
         label: `${curve.name}  AUC=${curve.auc}`,
         data: curve.fpr.map((x, j) => ({ x, y: curve.tpr[j] })),
-        borderColor: '#a3341f',
+        borderColor: '#e2533b',
         borderWidth: 2,
         pointRadius: 0,
         tension: 0,

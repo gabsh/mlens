@@ -1,14 +1,15 @@
 <template>
+  <div class="strip" aria-hidden="true" />
   <div class="page">
     <header class="masthead">
-      <span class="brand">mlens</span>
+      <span class="brand">M<b>LENS</b></span>
       <nav class="row">
         <button v-for="v in VIEWS" :key="v.key" :class="['tab', view === v.key && 'active']" @click="view = v.key">{{ v.label }}</button>
       </nav>
       <a class="aside-link" href="https://fsight.fr">See also FSight, questions on 10-K filings</a>
     </header>
 
-    <p class="lede">Sentiment analysis on movie reviews: several embeddings and classifiers trained on the Stanford IMDB dataset, with the words that drove each decision.</p>
+    <p class="lede">Ten models watch your movie review, then they vote. Each was trained on the Stanford IMDB dataset, and each can show the words that swayed it.</p>
 
     <p v-if="healthError" class="error">The model list could not be loaded: {{ healthError }}</p>
 
@@ -23,6 +24,7 @@
       <p>Classifiers: Logistic Regression, SVM, LightGBM, XGBoost, Naive Bayes. Random Forest is disabled (RAM) and MLP is coming soon.</p>
     </details>
   </div>
+  <div class="strip" aria-hidden="true" />
 </template>
 
 <script setup>
@@ -53,6 +55,6 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.tab { background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; padding: 0 2px; margin-right: 10px; color: var(--soft); }
+.tab { background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; padding: 0 2px; margin-right: 14px; color: var(--soft); font: 500 16px var(--marquee); letter-spacing: .16em; text-transform: uppercase; }
 .tab.active { color: var(--ink); border-bottom-color: var(--accent); }
 </style>
