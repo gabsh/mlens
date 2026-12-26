@@ -52,6 +52,7 @@ jobs:
           key: ${{ secrets.VPS_KEY }}
           port: 2222
           script: |
+            set -e
             cd ~/mlens
             git pull origin main
             sudo kubectl apply -f k8s/
