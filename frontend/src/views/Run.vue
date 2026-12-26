@@ -9,6 +9,15 @@
 
     <p v-if="error" class="error">{{ error }}</p>
 
+    <p v-if="sortedRuns.length" class="muted small how">Pick a run to see how well that model performs.</p>
+
+    <template v-if="selected">
+      <h3 class="first">Performance of {{ selected.name }}</h3>
+      <p>
+        <span v-for="m in PERF_METRICS" :key="m" class="perf">{{ m }} <strong>{{ selected[m]?.toFixed(4) ?? '—' }}</strong></span>
+      </p>
+    </template>
+
     <div v-if="sortedRuns.length" class="table-wrap">
       <table>
         <thead>
@@ -26,13 +35,6 @@
       </table>
     </div>
     <p v-else-if="!loading" class="muted">No runs found.</p>
-
-    <template v-if="selected">
-      <h3>Performance of {{ selected.name }}</h3>
-      <p>
-        <span v-for="m in PERF_METRICS" :key="m" class="perf">{{ m }} <strong>{{ selected[m]?.toFixed(4) ?? '—' }}</strong></span>
-      </p>
-    </template>
   </section>
 </template>
 
@@ -52,13 +54,15 @@ const sortBy = ref('train_duration_sec')
 const selectedName = ref(null)
 const { runs, loading, error, loadRuns } = useRuns()
 
-const selected = computed(() => runs.value.find(r => r.name === selectedName.value))
 const sortedRuns = computed(() =>
   [...runs.value].sort((a, b) => (a[sortBy.value] ?? Infinity) - (b[sortBy.value] ?? Infinity))
 )
+const selected = computed(() => runs.value.find(r => r.name === selectedName.value) ?? sortedRuns.value[0])
 </script>
 
 <style scoped>
 .table-wrap { margin-top: 18px; }
+.how { margin-top: 16px; }
+h3.first { margin-top: 16px; }
 .perf { margin-right: 28px; display: inline-block; }
 </style>

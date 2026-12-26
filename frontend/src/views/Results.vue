@@ -10,20 +10,34 @@
     <p v-if="error" class="error">{{ error }}</p>
 
     <template v-if="sortedRuns.length">
+      <p class="muted small how">Pick a model in the ranking or in the grid: its scores and ROC curve show on the right.</p>
       <div class="overview">
       <div class="table-wrap">
         <table>
-          <thead><tr><th>model</th><th>{{ metric }}</th></tr></thead>
+          <thead><tr><th>model</th><th>{{ metric }}</th><th><span class="sr-only">details</span></th></tr></thead>
           <tbody>
-            <tr v-for="(run, i) in sortedRuns" :key="run.name" :class="['clickable', selectedRun?.name === run.name && 'selected']" tabindex="0" @click="selectedRun = run" @keydown.enter="selectedRun = run">
+            <tr v-for="(run, i) in sortedRuns" :key="run.name" :class="['clickable', selectedRun?.name === run.name && 'selected']" tabindex="0" :aria-selected="selectedRun?.name === run.name" @click="pick(run.name)" @keydown.enter="pick(run.name)">
               <td>{{ i + 1 }}. {{ run.name }}</td>
               <td>{{ run[metric]?.toFixed(4) ?? '—' }}</td>
+              <td class="go">{{ selectedRun?.name === run.name ? 'shown ▶' : 'view' }}</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <div>
+      <div ref="detailEl">
+        <template v-if="selectedRun">
+          <h3>{{ selectedRun.name }} in detail</h3>
+          <p>
+            <span v-for="m in ALL_METRICS" :key="m.key" class="metric">{{ m.label }} <strong>{{ selectedRun[m.key]?.toFixed(m.digits) ?? '—' }}</strong></span>
+          </p>
+          <div v-if="rocByName.has(selectedRun.name)" class="roc">
+            <Line :data="selectedRocData" :options="rocChartOptions" />
+          </div>
+        </template>
+      </div>
+      </div>
+
       <h3>Embedding × classifier ({{ metric }})</h3>
       <div class="table-wrap">
         <table class="heatmap">
@@ -31,24 +45,14 @@
           <tbody>
             <tr v-for="emb in embeddings" :key="emb">
               <td>{{ emb }}</td>
-              <td v-for="clf in classifiers" :key="clf" :style="cellStyle(emb, clf)">{{ getValue(emb, clf) }}</td>
+              <td v-for="clf in classifiers" :key="clf" :style="cellStyle(emb, clf)" :class="selectedRun?.name === `${emb}_${clf}` && 'picked'">
+                <button v-if="runMap.has(`${emb}_${clf}`)" class="cell" :aria-label="`Show ${emb}_${clf}`" @click="pick(`${emb}_${clf}`)">{{ getValue(emb, clf) }}</button>
+                <template v-else>—</template>
+              </td>
             </tr>
           </tbody>
         </table>
       </div>
-      </div>
-      </div>
-
-      <template v-if="selectedRun">
-        <h3>{{ selectedRun.name }} in detail</h3>
-        <p>
-          <span v-for="m in ALL_METRICS" :key="m.key" class="metric">{{ m.label }} <strong>{{ selectedRun[m.key]?.toFixed(m.digits) ?? '—' }}</strong></span>
-        </p>
-        <div v-if="rocByName.has(selectedRun.name)" class="roc">
-          <Line :data="selectedRocData" :options="rocChartOptions" />
-        </div>
-      </template>
-      <p v-else class="muted small">Select a row to see its details and ROC curve.</p>
 
       <h3>All models</h3>
       <div class="table-wrap">
@@ -88,7 +92,13 @@ const ALL_METRICS = [
 ]
 
 const metric = ref('accuracy')
-const selectedRun = ref(null)
+const selectedName = ref(null)
+const detailEl = ref(null)
+// On a narrow screen the detail sits under the ranking: bring it into view.
+function pick(name) {
+  selectedName.value = name
+  if (window.matchMedia('(max-width: 860px)').matches) detailEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 const { runs, loading, error, loadRuns } = useRuns()
 
@@ -96,6 +106,8 @@ const runMap = computed(() => new Map(runs.value.map(r => [r.name, r])))
 const embeddings = computed(() => [...new Set(runs.value.map(r => r.name.split('_')[0]))].sort())
 const classifiers = computed(() => [...new Set(runs.value.map(r => r.name.split('_').slice(1).join('_')))].sort())
 const sortedRuns = computed(() => [...runs.value].sort((a, b) => (b[metric.value] ?? 0) - (a[metric.value] ?? 0)))
+// The best model is shown until the visitor picks one, so the curve is never hidden.
+const selectedRun = computed(() => runMap.value.get(selectedName.value) ?? sortedRuns.value[0])
 const minVal = computed(() => Math.min(...runs.value.map(r => r[metric.value] ?? 1)))
 const maxVal = computed(() => Math.max(...runs.value.map(r => r[metric.value] ?? 0)))
 
@@ -212,11 +224,18 @@ const chartOptions = {
 </script>
 
 <style scoped>
-.overview { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 36px; align-items: start; margin-top: 18px; }
+.overview { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 36px; align-items: start; margin-top: 12px; }
 .overview h3 { margin-top: 0; }
 @media (max-width: 860px) { .overview { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 .metric { display: inline-block; margin-right: 24px; }
 .roc { max-width: 420px; margin-top: 16px; }
+.how { margin-top: 16px; }
+.go { width: 76px; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
+tr.selected .go { color: var(--accent); text-decoration: none; }
+tr.clickable:hover .go { color: var(--ink); }
+.cell { width: 100%; background: none; border: none; color: inherit; font: inherit; text-align: right; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 4px; }
+.picked { outline: 3px solid var(--ink); outline-offset: -3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .heatmap td { border: 2px solid var(--paper); }
 .chart { height: 280px; min-width: 620px; }
 </style>
