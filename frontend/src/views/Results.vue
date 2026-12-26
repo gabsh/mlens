@@ -10,7 +10,7 @@
     <p v-if="error" class="error">{{ error }}</p>
 
     <template v-if="sortedRuns.length">
-      <p class="muted small how">Pick a model in the ranking or in the grid: its scores and ROC curve show on the right.</p>
+      <p class="muted small how">Pick a model in the ranking or in the grid: its scores and ROC curve show in the detail panel.</p>
       <div class="overview">
       <div class="panel">
         <h3>Ranking</h3>
