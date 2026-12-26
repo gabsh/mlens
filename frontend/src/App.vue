@@ -2,7 +2,7 @@
   <div class="strip" aria-hidden="true" />
   <div class="page">
     <header class="masthead">
-      <span class="brand">M<b>LENS</b></span>
+      <span class="brand">MLENS</span>
       <nav class="row">
         <button v-for="v in VIEWS" :key="v.key" :class="['tab', view === v.key && 'active']" @click="view = v.key">{{ v.label }}</button>
       </nav>

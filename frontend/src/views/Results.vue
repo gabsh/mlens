@@ -12,7 +12,8 @@
     <template v-if="sortedRuns.length">
       <p class="muted small how">Pick a model in the ranking or in the grid: its scores and ROC curve show on the right.</p>
       <div class="overview">
-      <div class="table-wrap">
+      <div class="panel">
+        <h3>Ranking</h3>
         <table>
           <thead><tr><th>model</th><th>{{ metric }}</th><th><span class="sr-only">details</span></th></tr></thead>
           <tbody>
@@ -25,12 +26,12 @@
         </table>
       </div>
 
-      <div ref="detailEl">
+      <div ref="detailEl" class="panel">
         <template v-if="selectedRun">
           <h3>{{ selectedRun.name }} in detail</h3>
-          <p>
-            <span v-for="m in ALL_METRICS" :key="m.key" class="metric">{{ m.label }} <strong>{{ selectedRun[m.key]?.toFixed(m.digits) ?? '—' }}</strong></span>
-          </p>
+          <dl class="scores">
+            <div v-for="m in ALL_METRICS" :key="m.key"><dt>{{ m.label }}</dt><dd>{{ selectedRun[m.key]?.toFixed(m.digits) ?? '—' }}</dd></div>
+          </dl>
           <div v-if="rocByName.has(selectedRun.name)" class="roc">
             <Line :data="selectedRocData" :options="rocChartOptions" />
           </div>
@@ -180,8 +181,7 @@ const selectedRocData = computed(() => {
 
 const rocChartOptions = {
   responsive: true,
-  maintainAspectRatio: true,
-  aspectRatio: 1,
+  maintainAspectRatio: false,
   parsing: false,
   plugins: {
     legend: { labels: { boxWidth: 12 } },
@@ -224,11 +224,22 @@ const chartOptions = {
 </script>
 
 <style scoped>
-.overview { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 36px; align-items: start; margin-top: 12px; }
-.overview h3 { margin-top: 0; }
-@media (max-width: 860px) { .overview { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
-.metric { display: inline-block; margin-right: 24px; }
-.roc { max-width: 420px; margin-top: 16px; }
+/* Both panels stretch to the same height, so their tops and bottoms line up. */
+.overview { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 20px; margin-top: 12px; }
+.panel { display: flex; flex-direction: column; background: var(--panel); padding: 18px 20px; min-width: 0; }
+.panel h3 { margin: 0 0 12px; }
+.panel tr.clickable:hover td, .panel tr.selected td { background: var(--paper); }
+.scores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); }
+.scores > div { background: var(--panel); padding: 6px 10px; }
+.scores > div:last-child { grid-column: span 2; }
+.scores dt { font-size: 12px; color: var(--soft); }
+.scores dd { font: 500 20px var(--marquee); font-variant-numeric: tabular-nums; }
+@media (max-width: 860px) {
+  .overview { grid-template-columns: minmax(0, 1fr); }
+  .scores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panel { padding: 14px 12px; }
+}
+.roc { position: relative; flex: 1; min-height: 260px; margin-top: 14px; }
 .how { margin-top: 16px; }
 .go { width: 76px; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
 tr.selected .go { color: var(--accent); text-decoration: none; }

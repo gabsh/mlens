@@ -26,7 +26,6 @@ button, textarea { font: inherit; color: inherit; }
 .page { max-width: 1180px; margin: 0 auto; padding: 24px 28px 44px; }
 .masthead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 32px; border-bottom: 1px solid var(--rule); padding-bottom: 12px; }
 .brand { font: 600 42px/1 var(--marquee); letter-spacing: .14em; }
-.brand b { color: var(--accent); font-weight: 600; }
 .masthead .aside-link { margin-left: auto; font-size: 14px; color: var(--soft); }
 .lede { color: var(--soft); margin: 14px 0 28px; max-width: 78ch; }
 
