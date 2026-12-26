@@ -8,7 +8,7 @@
       <button class="mode" @click="toggleTheme">{{ theme === 'dark' ? 'Light mode' : 'Dark mode' }}</button>
     </header>
 
-    <p class="lede">Ten sentiment models, trained on 50,000 IMDB reviews, read the same text.</p>
+    <p class="lede">Write a movie review: ten models, trained on 50,000 IMDB reviews, each say whether it is positive or negative.</p>
 
     <p v-if="healthError" class="error">The model list could not be loaded: {{ healthError }}</p>
 
