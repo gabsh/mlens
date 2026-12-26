@@ -38,7 +38,6 @@ button, textarea { font: inherit; color: inherit; }
 .page { max-width: 1040px; margin: 0 auto; padding: 30px 24px 48px; }
 .masthead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 32px; border-bottom: 3px solid var(--ink); padding-bottom: 10px; }
 .brand { font-size: 32px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
-.masthead .aside-link { margin-left: auto; font-size: 14px; color: var(--soft); }
 .lede { font: italic 400 17px/1.6 var(--serif); color: var(--soft); margin: 12px 0 36px; }
 
 h2 { font: 400 32px/1.25 var(--serif); margin-bottom: 16px; }
@@ -73,5 +72,7 @@ details.about p { margin-top: 10px; max-width: 70ch; }
 
 @media (max-width: 640px) {
   .page { padding: 18px 16px 36px; }
-  .masthead .aside-link { margin-left: 0; width: 100%; }
 }
+
+.mode { background: none; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 4px; color: inherit; font: 500 12px/1.4 system-ui, sans-serif; padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+.mode:hover { border-color: currentColor; }
