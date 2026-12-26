@@ -33,7 +33,7 @@
             <div v-for="m in ALL_METRICS" :key="m.key"><dt>{{ m.label }}</dt><dd>{{ selectedRun[m.key]?.toFixed(m.digits) ?? '—' }}</dd></div>
           </dl>
           <div v-if="rocByName.has(selectedRun.name)" class="roc">
-            <Line :data="selectedRocData" :options="rocChartOptions" />
+            <Line :key="theme" :data="selectedRocData" :options="rocChartOptions" />
           </div>
         </template>
       </div>
@@ -57,7 +57,7 @@
 
       <h3>All models</h3>
       <div class="table-wrap">
-        <div class="chart"><Bar :data="chartData" :options="chartOptions" /></div>
+        <div class="chart"><Bar :key="theme" :data="chartData" :options="chartOptions" /></div>
       </div>
     </template>
 
@@ -66,7 +66,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { theme } from '../theme.js'
 import { Bar, Line } from 'vue-chartjs'
 import {
   Chart as ChartJS, CategoryScale, LinearScale,
@@ -78,8 +79,16 @@ import { getRoc } from '../api.js'
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, Title, Tooltip, Legend)
 ChartJS.defaults.font.family = "'Libre Franklin', 'Helvetica Neue', Arial, sans-serif"
-ChartJS.defaults.color = '#5c5c5c'
-ChartJS.defaults.borderColor = '#e4e4e4'
+
+// Charts are drawn on a canvas, which cannot read CSS variables by itself.
+const cssColor = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+function paintCharts() {
+  ChartJS.defaults.color = cssColor('--soft')
+  ChartJS.defaults.borderColor = cssColor('--chart-grid')
+}
+paintCharts()
+// Runs before the charts are drawn again with their new key.
+watch(theme, paintCharts)
 
 const METRICS = ['accuracy', 'f1', 'roc_auc', 'precision', 'recall', 'mcc']
 const ALL_METRICS = [
@@ -122,7 +131,8 @@ function cellStyle(emb, clf) {
   const run = runMap.value.get(`${emb}_${clf}`)
   if (!run || run[metric.value] == null) return {}
   const t = (run[metric.value] - minVal.value) / (maxVal.value - minVal.value || 1)
-  return { background: `hsl(135 40% ${96 - t * 36}%)`, color: 'var(--ink)' }
+  const light = theme.value === 'light' ? 96 - t * 36 : 14 + t * 22
+  return { background: `hsl(135 40% ${light}%)`, color: 'var(--ink)' }
 }
 
 // Bar chart: compare all models on accuracy, f1, roc_auc
@@ -161,7 +171,7 @@ const selectedRocData = computed(() => {
       {
         label: 'random',
         data: [{ x: 0, y: 0 }, { x: 1, y: 1 }],
-        borderColor: '#999999',
+        borderColor: cssColor('--chart-line'),
         borderWidth: 1,
         borderDash: [4, 4],
         pointRadius: 0,
@@ -170,7 +180,7 @@ const selectedRocData = computed(() => {
       {
         label: `${curve.name}  AUC=${curve.auc}`,
         data: curve.fpr.map((x, j) => ({ x, y: curve.tpr[j] })),
-        borderColor: '#111111',
+        borderColor: theme.value === 'light' ? '#111111' : '#ece9e2',
         borderWidth: 2,
         pointRadius: 0,
         tension: 0,

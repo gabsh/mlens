@@ -1,5 +1,22 @@
 /* Printed review page: black on white, hairlines, two typefaces, no ornament. */
 :root {
+  color-scheme: dark;
+  --paper: #141312;
+  --ink: #ece9e2;
+  --soft: #a39e94;
+  --rule: #35322e;
+  --tint: #211f1c;
+  --pos: #2f6b3f;
+  --neg: #8c3828;
+  --pos-text: #82cc93;
+  --neg-text: #f28c76;
+  --chart-grid: #2c2a26;
+  --chart-line: #6f6a62;
+  --serif: 'Libre Caslon Text', Georgia, serif;
+  --sans: 'Libre Franklin', 'Helvetica Neue', Arial, sans-serif;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
   --paper: #ffffff;
   --ink: #111111;
   --soft: #5c5c5c;
@@ -9,8 +26,8 @@
   --neg: #f5b8a8;
   --pos-text: #256b3a;
   --neg-text: #b4301a;
-  --serif: 'Libre Caslon Text', Georgia, serif;
-  --sans: 'Libre Franklin', 'Helvetica Neue', Arial, sans-serif;
+  --chart-grid: #e4e4e4;
+  --chart-line: #999999;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: var(--paper); color: var(--ink); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }

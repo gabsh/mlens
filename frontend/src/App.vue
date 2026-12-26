@@ -6,6 +6,7 @@
         <button v-for="v in VIEWS" :key="v.key" :class="['tab', view === v.key && 'active']" @click="view = v.key">{{ v.label }}</button>
       </nav>
       <a class="aside-link" href="https://fsight.fr">FSight, questions on 10-K filings →</a>
+      <button class="link" @click="toggleTheme">{{ theme === 'dark' ? 'Light mode' : 'Dark mode' }}</button>
     </header>
 
     <p class="lede">Ten sentiment models, trained on 50,000 IMDB reviews, read the same text.</p>
@@ -15,6 +16,8 @@
     <KeepAlive>
       <component :is="current" v-bind="view === 'prediction' ? { models } : {}" />
     </KeepAlive>
+
+    <OtherProject />
 
     <details class="about">
       <summary>About this project</summary>
@@ -28,6 +31,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { getHealth } from './api.js'
+import { theme, toggleTheme } from './theme.js'
+import OtherProject from './components/OtherProject.vue'
 import PredictionView from './views/Prediction.vue'
 import ResultsView from './views/Results.vue'
 import RunView from './views/Run.vue'
