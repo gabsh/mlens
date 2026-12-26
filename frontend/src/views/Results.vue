@@ -77,9 +77,9 @@ import { useRuns } from '../composables/useRuns.js'
 import { getRoc } from '../api.js'
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, Title, Tooltip, Legend)
-ChartJS.defaults.font.family = "'Courier Prime', 'Courier New', monospace"
-ChartJS.defaults.color = '#b3a195'
-ChartJS.defaults.borderColor = '#463830'
+ChartJS.defaults.font.family = "'Libre Franklin', 'Helvetica Neue', Arial, sans-serif"
+ChartJS.defaults.color = '#5c5c5c'
+ChartJS.defaults.borderColor = '#e4e4e4'
 
 const METRICS = ['accuracy', 'f1', 'roc_auc', 'precision', 'recall', 'mcc']
 const ALL_METRICS = [
@@ -122,7 +122,7 @@ function cellStyle(emb, clf) {
   const run = runMap.value.get(`${emb}_${clf}`)
   if (!run || run[metric.value] == null) return {}
   const t = (run[metric.value] - minVal.value) / (maxVal.value - minVal.value || 1)
-  return { background: `hsl(130 36% ${14 + t * 54}%)`, color: t > 0.6 ? 'var(--card-ink)' : 'var(--ink)' }
+  return { background: `hsl(135 40% ${96 - t * 36}%)`, color: 'var(--ink)' }
 }
 
 // Bar chart: compare all models on accuracy, f1, roc_auc
@@ -161,7 +161,7 @@ const selectedRocData = computed(() => {
       {
         label: 'random',
         data: [{ x: 0, y: 0 }, { x: 1, y: 1 }],
-        borderColor: '#7d6c60',
+        borderColor: '#999999',
         borderWidth: 1,
         borderDash: [4, 4],
         pointRadius: 0,
@@ -170,7 +170,7 @@ const selectedRocData = computed(() => {
       {
         label: `${curve.name}  AUC=${curve.auc}`,
         data: curve.fpr.map((x, j) => ({ x, y: curve.tpr[j] })),
-        borderColor: '#e2533b',
+        borderColor: '#111111',
         borderWidth: 2,
         pointRadius: 0,
         tension: 0,
@@ -225,24 +225,22 @@ const chartOptions = {
 
 <style scoped>
 /* Both panels stretch to the same height, so their tops and bottoms line up. */
-.overview { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 20px; margin-top: 12px; }
-.panel { display: flex; flex-direction: column; background: var(--panel); padding: 18px 20px; min-width: 0; }
+.overview { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 36px; margin-top: 16px; }
+.panel { display: flex; flex-direction: column; border-top: 1px solid var(--ink); padding-top: 14px; min-width: 0; }
 .panel h3 { margin: 0 0 12px; }
-.panel tr.clickable:hover td, .panel tr.selected td { background: var(--paper); }
 .scores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); }
-.scores > div { background: var(--panel); padding: 6px 10px; }
+.scores > div { background: var(--paper); padding: 6px 10px; }
 .scores > div:last-child { grid-column: span 2; }
 .scores dt { font-size: 12px; color: var(--soft); }
-.scores dd { font: 500 20px var(--marquee); font-variant-numeric: tabular-nums; }
+.scores dd { font: 400 21px var(--serif); font-variant-numeric: tabular-nums; }
 @media (max-width: 860px) {
   .overview { grid-template-columns: minmax(0, 1fr); }
   .scores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .panel { padding: 14px 12px; }
 }
 .roc { position: relative; flex: 1; min-height: 260px; margin-top: 14px; }
 .how { margin-top: 16px; }
 .go { width: 76px; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
-tr.selected .go { color: var(--accent); text-decoration: none; }
+tr.selected .go { color: var(--ink); font-weight: 600; text-decoration: none; }
 tr.clickable:hover .go { color: var(--ink); }
 .cell { width: 100%; background: none; border: none; color: inherit; font: inherit; text-align: right; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 4px; }
 .picked { outline: 3px solid var(--ink); outline-offset: -3px; }

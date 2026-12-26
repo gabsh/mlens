@@ -1,64 +1,52 @@
 <template>
   <section>
-    <div class="stage">
-      <div>
-        <label class="label" for="review">Your review</label>
-        <div class="card">
-          <p v-if="showing" class="review">
-            <template v-for="(part, i) in segments" :key="i"><mark v-if="part.tone" :class="part.tone" :style="strength(part.share)" :title="part.weight.toFixed(3)">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
-          </p>
-          <textarea v-else id="review" v-model="text" rows="4" maxlength="10000" placeholder="Type a movie review…" :disabled="busy" @keydown.enter.exact.prevent="roll" />
+    <p v-if="showing" class="review">
+      <template v-for="(part, i) in segments" :key="i"><mark v-if="part.tone" :class="part.tone" :style="strength(part.share)" :title="part.weight.toFixed(3)">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
+    </p>
+    <textarea v-else id="review" v-model="text" rows="3" maxlength="10000" aria-label="Your review" placeholder="Write a movie review…" :disabled="busy" @keydown.enter.exact.prevent="roll" />
 
-          <p v-if="showing" class="legend">
-            <span v-if="explaining">Reading the words…</span>
-            <span v-else-if="explanation"><mark class="pos">Green</mark> pushed {{ fullName(selected) }} towards positive, <mark class="neg">red</mark> towards negative.</span>
-          </p>
-
-          <div class="card-foot">
-            <span v-if="showing"><button class="link" :disabled="busy" @click="editing = true">Edit the review</button></span>
-            <span v-else class="row">
-              Try
-              <button class="link" :disabled="busy" @click="text = EXAMPLES.pos">a glowing one</button>
-              <button class="link" :disabled="busy" @click="text = EXAMPLES.neg">a harsh one</button>
-              <button class="link" :disabled="busy" @click="text = EXAMPLES.mixed">a mixed one</button>
-            </span>
-            <button class="btn primary" :disabled="!canRoll" @click="roll">{{ rollLabel }}</button>
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <span class="label">Verdict</span>
-        <div class="ticket" aria-live="polite">
-          <template v-if="verdict">
-            <p :class="['big', verdict.label]">{{ verdict.title }}</p>
-            <p class="score">The jury: {{ verdict.score }}</p>
-            <p class="muted">{{ verdict.detail }}</p>
-          </template>
-          <template v-else>
-            <p class="big waiting">{{ rolling ? `${jury.length}/${models.length}` : '?' }}</p>
-            <p class="score">{{ rolling ? 'The jury is watching' : 'No screening yet' }}</p>
-            <p class="muted">{{ rolling ? 'One model after the other.' : 'Write a review and roll it.' }}</p>
-          </template>
-        </div>
-      </div>
+    <div class="actions">
+      <span v-if="showing" class="row small muted">
+        <button class="link" :disabled="busy" @click="editing = true">Edit the review</button>
+        <span v-if="explaining">Reading the words…</span>
+        <span v-else-if="explanation">Words marked for {{ fullName(selected) }}: <mark>positive</mark>, <mark class="neg">negative</mark>.</span>
+      </span>
+      <span v-else class="row small muted">
+        Try
+        <button class="link" :disabled="busy" @click="text = EXAMPLES.pos">a glowing one</button>
+        <button class="link" :disabled="busy" @click="text = EXAMPLES.neg">a harsh one</button>
+        <button class="link" :disabled="busy" @click="text = EXAMPLES.mixed">a mixed one</button>
+      </span>
+      <button class="btn primary" :disabled="!canRoll" @click="roll">{{ rollLabel }}</button>
     </div>
 
     <p v-if="voteError" class="error">{{ voteError }}</p>
 
-    <span class="label jury-label">The jury<span v-if="jury.length" class="hint">click a juror to see what swayed it</span></span>
-    <div class="jury">
-      <button
-        v-for="m in models" :key="m"
-        :class="['juror', vote(m)?.label, showing && selected === m && 'on']"
-        :disabled="!vote(m) || busy" :aria-pressed="showing && selected === m" @click="pick(m)"
-      >
-        <span class="says">{{ vote(m)?.label ?? '—' }}</span>
-        <span class="name">{{ classifierName(m) }}</span>
-        <span class="emb">{{ embeddingName(m) }}</span>
-        <span class="conf">{{ vote(m) ? percent(vote(m).confidence) : '' }}</span>
-      </button>
-    </div>
+    <template v-if="rolling || jury.length">
+      <div class="verdict" aria-live="polite">
+        <p v-if="verdict" class="sentence">{{ verdict.lead }} <strong v-if="verdict.label" :class="verdict.label">{{ verdict.label }}</strong>{{ verdict.tail }}</p>
+        <p v-else class="sentence">Asking the models… {{ jury.length }} of {{ models.length }}</p>
+        <p v-if="verdict" class="muted small">{{ verdict.detail }} Select a model to see which words counted for it.</p>
+      </div>
+
+      <table class="votes">
+        <thead><tr><th></th><th v-for="c in columns" :key="c">{{ label(c) }}</th></tr></thead>
+        <tbody>
+          <tr v-for="r in rows" :key="r">
+            <th scope="row">{{ label(r) }}</th>
+            <td v-for="c in columns" :key="c">
+              <button
+                v-if="modelAt(r, c)" :class="['cell', vote(modelAt(r, c))?.label, showing && selected === modelAt(r, c) && 'on']"
+                :disabled="!vote(modelAt(r, c)) || busy" :aria-label="fullName(modelAt(r, c))" :aria-pressed="showing && selected === modelAt(r, c)" @click="pick(modelAt(r, c))"
+              >
+                <span class="says">{{ vote(modelAt(r, c))?.label ?? '—' }}</span>
+                <span class="conf">{{ vote(modelAt(r, c)) ? percent(vote(modelAt(r, c)).confidence) : '' }}</span>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </template>
 
     <p v-if="explainError" class="error">Explanation unavailable: {{ explainError }}</p>
 
@@ -74,7 +62,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
 import { predict, explain } from '../api.js'
 import { highlight, significantWords } from '../highlight.js'
 
@@ -104,7 +92,7 @@ const classifierName = m => CLASSIFIERS[m.split('_').slice(1).join('_')] ?? m.sp
 const fullName = m => `${classifierName(m)} (${embeddingName(m)})`
 const percent = v => `${(v * 100).toFixed(1)}%`
 // Stronger words get a more opaque marker.
-const strength = share => ({ background: `color-mix(in srgb, var(--mark) ${Math.round(30 + 70 * share)}%, transparent)` })
+const strength = share => ({ '--strength': `${Math.round(30 + 70 * share)}%` })
 
 const vote = m => jury.value.find(r => r.model_name === m)
 const remaining = computed(() => props.models.filter(m => !vote(m)))
@@ -112,9 +100,9 @@ const busy = computed(() => rolling.value || explaining.value)
 const showing = computed(() => !editing.value)
 const canRoll = computed(() => !busy.value && text.value.trim().length > 0 && remaining.value.length > 0)
 const rollLabel = computed(() => {
-  if (rolling.value) return 'Rolling…'
-  if (jury.value.length && remaining.value.length) return 'Finish the vote'
-  return 'Roll it'
+  if (rolling.value) return 'Asking…'
+  if (jury.value.length && remaining.value.length) return 'Ask the remaining models'
+  return 'Ask the models'
 })
 
 const explanation = computed(() => explanations.value[selected.value])
@@ -123,20 +111,44 @@ const sortedExplanation = computed(() =>
 )
 const segments = computed(() => highlight(text.value, explanation.value ?? []))
 
+const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+const inWords = n => NUMBERS[n] ?? String(n)
+const sentenceCase = text => text.charAt(0).toUpperCase() + text.slice(1)
+
 const verdict = computed(() => {
   if (rolling.value || !jury.value.length) return null
   const positive = jury.value.filter(r => r.label === 'positive')
   const negative = jury.value.filter(r => r.label === 'negative')
-  const score = `${Math.max(positive.length, negative.length)} to ${Math.min(positive.length, negative.length)}`
-  if (positive.length === negative.length) return { label: 'split', title: 'Split', score, detail: 'No majority either way.' }
+  const total = jury.value.length
+  if (positive.length === negative.length) {
+    return { lead: `The models are split, ${inWords(positive.length)} against ${inWords(negative.length)}.`, tail: '', detail: '' }
+  }
   const [winners, losers] = positive.length > negative.length ? [positive, negative] : [negative, positive]
-  const average = winners.reduce((sum, r) => sum + r.confidence, 0) / winners.length
-  let dissent = 'unanimous'
-  if (losers.length === 1) dissent = `dissent: ${fullName(losers[0].model_name)}`
-  else if (losers.length) dissent = `${losers.length} dissenting`
-  const label = winners[0].label
-  return { label, title: label, score, detail: `average confidence ${percent(average)} · ${dissent}` }
+  const lead = losers.length
+    ? `${sentenceCase(inWords(winners.length))} of ${inWords(total)} models find this review`
+    : `All ${inWords(total)} models find this review`
+  let detail = ''
+  if (losers.length === 1) detail = `The exception is ${fullName(losers[0].model_name)}.`
+  else if (losers.length) detail = `The exceptions are ${losers.map(r => fullName(r.model_name)).join(', ')}.`
+  return { lead, label: winners[0].label, tail: '.', detail }
 })
+
+// The grid has embeddings as rows, and is turned on its side on a narrow screen.
+const media = window.matchMedia('(max-width: 640px)')
+const narrow = ref(media.matches)
+const onMedia = e => { narrow.value = e.matches }
+media.addEventListener('change', onMedia)
+onUnmounted(() => media.removeEventListener('change', onMedia))
+
+const embeddings = computed(() => [...new Set(props.models.map(m => m.split('_')[0]))])
+const classifiers = computed(() => [...new Set(props.models.map(m => m.split('_').slice(1).join('_')))])
+const rows = computed(() => (narrow.value ? classifiers.value : embeddings.value))
+const columns = computed(() => (narrow.value ? embeddings.value : classifiers.value))
+const label = key => EMBEDDINGS[key] ?? CLASSIFIERS[key] ?? key
+function modelAt(row, column) {
+  const id = narrow.value ? `${column}_${row}` : `${row}_${column}`
+  return props.models.includes(id) ? id : null
+}
 
 // A vote only makes sense for one text.
 watch(text, () => {
@@ -182,59 +194,32 @@ async function pick(model) {
 </script>
 
 <style scoped>
-.stage { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 40px; }
-.stage > div { display: flex; flex-direction: column; }
-.card { flex: 1; display: flex; flex-direction: column; background: var(--card); color: var(--card-ink); padding: 26px 30px 20px; box-shadow: 9px 9px 0 #2e221d; }
-.review, textarea { flex: 1; font: 400 22px/1.7 var(--serif); }
-.review { white-space: pre-wrap; overflow-wrap: break-word; min-height: 150px; }
-textarea { width: 100%; min-height: 150px; background: transparent; border: none; resize: vertical; color: var(--card-ink); }
-textarea::placeholder { color: #8a7a6e; }
-.review mark { padding: 0 2px; }
-.review mark.pos { --mark: var(--pos); }
-.review mark.neg { --mark: var(--neg); }
-.legend { font-size: 13px; color: #6b5a4f; margin-top: 10px; }
-.card-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-top: 1.5px dashed #9b8b7c; margin-top: 16px; padding-top: 16px; color: #6b5a4f; }
-.card-foot .link { color: #6b5a4f; }
-.card-foot .link:hover:not(:disabled) { color: var(--card-ink); }
-
-.ticket { flex: 1; position: relative; display: flex; flex-direction: column; justify-content: center; gap: 8px; text-align: center; border: 2px solid var(--ink); padding: 24px 28px; }
-.ticket::before, .ticket::after { content: ''; position: absolute; top: calc(50% - 13px); width: 26px; height: 26px; border-radius: 50%; background: var(--paper); border: 2px solid var(--ink); }
-.ticket::before { left: -15px; }
-.ticket::after { right: -15px; }
-.big { font: 600 66px/1.15 var(--marquee); letter-spacing: .06em; text-transform: uppercase; }
-.big.positive { color: var(--pos-text); }
-.big.negative { color: var(--neg-text); }
-.big.waiting { color: var(--rule); }
-.score { font: 500 18px var(--marquee); letter-spacing: .22em; text-transform: uppercase; }
-
-.jury-label { margin-top: 38px; }
-.hint { font: 400 13px var(--type); letter-spacing: 0; text-transform: none; margin-left: 14px; }
-.jury { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-.juror { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 142px; text-align: left; background: var(--panel); border: none; border-top: 4px solid var(--rule); padding: 10px 8px; cursor: pointer; }
-.juror:disabled { cursor: default; }
-.juror.positive { border-top-color: var(--pos-text); }
-.juror.negative { border-top-color: var(--neg-text); }
-.juror.on { outline: 2px solid var(--ink); }
-.says { font: 600 17px var(--marquee); letter-spacing: .03em; text-transform: uppercase; color: var(--soft); margin-bottom: 4px; }
-.positive .says { color: var(--pos-text); }
-.negative .says { color: var(--neg-text); }
-.name { font-size: 13px; line-height: 1.25; }
-.emb { font-size: 12px; color: var(--soft); }
-.conf { margin-top: auto; font: 500 15px var(--marquee); color: var(--soft); }
-
-.words { list-style: none; display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: 14px; }
-
-@media (min-width: 1100px) {
-  .jury { grid-template-columns: repeat(10, minmax(0, 1fr)); }
-}
-@media (max-width: 900px) {
-  .stage { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-}
+.review, textarea { font: 400 28px/1.6 var(--serif); width: 100%; max-width: 900px; }
+.review { white-space: pre-wrap; overflow-wrap: break-word; }
+textarea { display: block; border: none; border-bottom: 1px solid var(--rule); background: transparent; resize: vertical; padding-bottom: 8px; }
+textarea:focus { border-bottom-color: var(--ink); }
+.actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; margin-top: 18px; }
+.verdict { border-top: 1px solid var(--ink); margin-top: 32px; padding: 20px 0 18px; }
+.sentence { font: 400 38px/1.3 var(--serif); margin-bottom: 6px; }
+.sentence strong.positive { color: var(--pos-text); }
+.sentence strong.negative { color: var(--neg-text); }
+.votes { table-layout: fixed; }
+.votes th, .votes td { text-align: left; white-space: normal; padding: 0; }
+.votes thead th { padding: 6px 8px; vertical-align: bottom; }
+.votes tbody th { border-bottom: 1px solid var(--rule); font-size: 13px; }
+.cell { display: flex; flex-direction: column; width: 100%; text-align: left; background: none; border: none; padding: 10px 8px; cursor: pointer; }
+.cell:disabled { cursor: default; }
+.cell:hover:not(:disabled), .cell.on { background: var(--tint); }
+.cell.on { box-shadow: inset 0 -3px 0 var(--ink); }
+.says { font: 400 19px var(--serif); text-transform: capitalize; color: var(--soft); }
+.cell.positive .says { color: var(--pos-text); }
+.cell.negative .says { color: var(--neg-text); }
+.conf { font-size: 13px; color: var(--soft); }
+.words { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px; }
+.words mark { font: 400 17px var(--serif); }
 @media (max-width: 640px) {
-  .card { padding: 18px 18px 16px; }
-  .review, textarea { font-size: 19px; }
-  .big { font-size: 52px; }
-  .jury { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .juror { min-height: 120px; }
+  .review, textarea { font-size: 21px; }
+  .sentence { font-size: 27px; }
+  .actions .btn { width: 100%; }
 }
 </style>
